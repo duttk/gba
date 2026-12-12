@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+.DS_Store
+.ipynb_checkpoints/
+# large raw extracts and intermediate outputs written by the pipeline
+bengaluru-hex-map/data/raw/
+bengaluru-hex-map/data/out/
+*.tif
