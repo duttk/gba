@@ -1,0 +1,16 @@
+area,expect,current (2 green + low cover + low density),A: 2 green + low density + blocks + gap + grid,B: green + low density + blocks + gap + grid,E: B with local grid (10 ha windows),F: B with right-angle share,G: B without grid,H: B with local grid at half weight,C: 2 green + low density + blocks + gap,D: green + grid + blocks
+RBI Layout,good,36.0,45.0,44.0,47.0,54.0,47.0,47.0,48.0,41.0
+Ramaiah Garden,mid,11.0,27.0,35.0,30.0,38.0,30.0,30.0,24.0,25.0
+JP Nagar 5th Phase,worse,8.0,17.0,19.0,20.0,31.0,23.0,22.0,20.0,19.0
+Banashankari 2nd Stage,good,24.0,33.0,31.0,22.0,32.0,29.0,25.0,31.0,43.0
+Basavanagudi,good,49.0,67.0,65.0,64.0,45.0,50.0,58.0,56.0,81.0
+Jayanagar,good,46.0,67.0,65.0,64.0,57.0,49.0,58.0,55.0,88.0
+Thyagaraja Nagar,worse,6.0,14.0,16.0,12.0,16.0,9.0,10.0,9.0,24.0
+Jayanagar 3rd Block East,worse,19.0,27.0,24.0,24.0,25.0,19.0,22.0,23.0,27.0
+Koramangala,good,21.0,24.0,22.0,35.0,31.0,29.0,32.0,29.0,20.0
+West of Koramangala,worse,6.0,3.0,2.0,2.0,5.0,1.0,2.0,3.0,8.0
+New Gurappana Palya,worse,5.0,13.0,14.0,19.0,21.0,10.0,15.0,11.0,24.0
+Ejipura,worse,44.0,25.0,14.0,14.0,13.0,25.0,19.0,35.0,24.0
+Indiranagar,good,24.0,55.0,58.0,51.0,55.0,44.0,48.0,44.0,76.0
+Malleshwaram,good,32.0,58.0,57.0,57.0,47.0,40.0,50.0,45.0,82.0
+Gayatrinagar,worse,4.0,10.0,10.0,10.0,12.0,5.0,7.0,6.0,16.0
