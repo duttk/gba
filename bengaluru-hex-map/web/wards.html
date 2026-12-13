@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greater Bengaluru wards</title>
+<meta name="claude:search" content="An interactive map of the 369 wards of Greater Bengaluru, shaded by the five city corporations over a satellite image. Hover or tap a ward to see its corporation, assembly seat, division, subdivision and zone; search for a ward by name, dim corporations from the legend and show zone borders. Looks like a printed atlas plate with a legend panel beside a full-screen map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Same survey-sheet look as the hex map (index.html): Overpass, ink #13242e, magenta accent.
+   The map fills the screen over the Sentinel-2 basemap; legend panel at the left, a bottom sheet on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e8eef0);--mute:light-dark(#5b6a70,#9fb2b9);--panel:light-dark(#fffffaee,#10232ced);--line:light-dark(#d9dccb,#24404c);--acc:#d6127e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#1b2226;color:var(--ink);font:15px/1.5 Overpass,system-ui,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0}
+.panel{position:fixed;top:12px;left:12px;bottom:12px;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 18px 14px;overflow-y:auto;backdrop-filter:blur(6px);z-index:2}
+h1{font-weight:800;font-size:26px;line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.lbl{font-weight:600;font-size:13px;margin:14px 0 6px}
+.corps{display:grid;gap:4px}
+.corps button{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;font:inherit;font-size:14px;min-height:40px;padding:4px 8px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:7px;cursor:pointer;text-align:left}
+.corps i{width:22px;height:16px;border-radius:3px;border:2px solid #13242e}
+.corps span:last-child{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
+.corps.some button{opacity:.45}.corps.some button[aria-pressed=true]{opacity:1;border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+input[type=search]{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--ink)}
+.chk{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.link{font:inherit;font-size:13px;background:none;border:0;color:var(--acc);text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
+.mleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}.mleg span{display:flex;align-items:center;gap:6px}
+.mleg line{stroke:var(--ink)}
+#sel{margin-top:10px;font-size:14px;min-height:20px}
+#sel table,.tt table{border-collapse:collapse;width:100%}#sel td,.tt td{padding:1px 0;vertical-align:top}#sel td:first-child,.tt td:first-child{color:var(--mute);padding-right:12px;white-space:nowrap}
+#sel .h,.tt .h{font-weight:800;font-size:15px;margin-bottom:4px}
+.stat{font-size:13px;color:var(--mute);margin-top:6px}
+a{color:var(--acc)}
+.credit{font-size:13px;color:var(--mute);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:var(--bg);font-size:16px}
+#hide{display:none}
+@media(max-width:700px){
+ .panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:46vh;border-radius:12px 12px 0 0}
+ h1{font-size:22px;padding-right:64px}.sub{display:none}
+ #hide{display:block;position:absolute;top:10px;right:12px;font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;min-height:32px;padding:0 10px}
+ .panel.min>*:not(h1):not(#hide){display:none}
+}
+</style>
+</head>
+<body>
+<div id="load">Loading wards…</div>
+<div id="map"></div>
+<aside class="panel" id="panel">
+ <h1>369 wards, five corporations</h1>
+ <button id="hide" aria-expanded="true" aria-controls="panel">Hide</button>
+ <p class="sub">The final Greater Bengaluru ward map (notified Nov 2025, with the Dec 2025 renaming). Hover or tap a ward for its details.</p>
+ <div class="lbl">Corporations <span style="font-weight:400;color:var(--mute)">· tap to highlight</span></div>
+ <div class="corps" id="corps"></div>
+ <button class="link" id="clear" hidden>Show all corporations</button>
+ <div class="lbl">Find a ward</div>
+ <input type="search" id="q" list="wl" placeholder="Ward name" autocomplete="off" aria-label="Find a ward by name">
+ <datalist id="wl"></datalist>
+ <div id="sel"></div>
+ <div class="lbl">Shading</div>
+ <input type="range" id="op" min="0" max="80" value="30" aria-label="Shading strength">
+ <label class="chk"><input type="checkbox" id="zones" checked> Zone borders (2 per corporation)</label>
+ <div class="mleg"><span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" stroke-width="3.5"/></svg>Corporation</span><span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" stroke-width="2" stroke-dasharray="6 4"/></svg>Zone</span><span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" stroke-width="1" style="stroke:#9aa"/></svg>Ward</span></div>
+ <div class="stat" id="satmsg"></div>
+ <p class="credit">Wards: Greater Bengaluru Authority, final wards map Dec 2025, via <a href="https://data.opencity.in/dataset/gba-wards-delimitation-2025">OpenCity</a> (converted from KML by <a href="https://github.com/kaun-city/kaun">kaun-city/kaun</a>). Corporation and zone borders are drawn by merging the wards. Basemap: contains modified Copernicus Sentinel-2 data (2026), via AWS Open Data. Map: deck.gl.</p>
+</aside>
+<script src="https://unpkg.com/deck.gl@9.4.2/dist.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+// Categorical order chosen so every pair of corporations that share a border passes the CVD check (worst 10.8, normal 23).
+const CORP = {Central: '#00b894', North: '#257de0', East: '#f47230', South: '#6a4ce2', West: '#f2a600'};
+const ORDER = ['Central', 'North', 'East', 'South', 'West'];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const S = {on: new Set(), op: 30, zones: true, zoom: 10.4, sel: null, sat: null};
+let W, Z, C, deckgl, zonePaths, corpPaths;
+
+const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
+const rings = fc => fc.features.flatMap(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(p => p.map(r => ({path: r, c: f.properties.corporation}))));
+
+function info(p) {
+  return `<div class="h">${esc(p.ward_name)} <span style="font-weight:400">(ward ${esc(p.ward_no)})</span></div><table>
+<tr><td>Corporation</td><td>${esc(p.corporation)}</td></tr><tr><td>Assembly seat</td><td>${esc(p.assembly)}</td></tr>
+<tr><td>Division</td><td>${esc(p.division)}</td></tr><tr><td>Subdivision</td><td>${esc(p.subdivision)}</td></tr>
+<tr><td>Zone</td><td>${esc(p.zone_label)}</td></tr></table>`;
+}
+const fill = f => { const c = f.properties.corporation; const dim = S.on.size && !S.on.has(c); return [...rgb(CORP[c]), dim ? 40 : 255]; };
+
+function layers() {
+  const big = S.zoom >= 14;
+  return [
+    ...(S.sat ? S.sat.map((t, i) => new deck.BitmapLayer({id: 'sat' + i, image: t.img, bounds: t.b})) : []),
+    new deck.GeoJsonLayer({id: 'wards', data: W, pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 110],
+      filled: true, stroked: false, opacity: S.op / 100 + 0.0001,
+      getFillColor: fill,
+      updateTriggers: {getFillColor: [...S.on].join(';')}}),
+    new deck.GeoJsonLayer({id: 'wardlines', data: W, filled: false, stroked: true, lineWidthUnits: 'pixels', getLineWidth: big ? 1.2 : 0.8,
+      getLineColor: [255, 255, 255, 150], updateTriggers: {getLineWidth: big}}),
+    new deck.PathLayer({id: 'zones', data: zonePaths, visible: S.zones, getPath: d => d.path, widthUnits: 'pixels', getWidth: 2,
+      getColor: [19, 36, 46, 230], getDashArray: [6, 4], dashJustified: true, extensions: [new deck.PathStyleExtension({dash: true})]}),
+    new deck.PathLayer({id: 'corphalo', data: corpPaths, getPath: d => d.path, widthUnits: 'pixels', getWidth: 6, getColor: [255, 255, 255, 170]}),
+    new deck.PathLayer({id: 'corp', data: corpPaths, getPath: d => d.path, widthUnits: 'pixels', getWidth: 3, getColor: [19, 36, 46, 255]}),
+    S.sel && new deck.GeoJsonLayer({id: 'sel', data: [S.sel], filled: false, stroked: true, lineWidthUnits: 'pixels', getLineWidth: 4, getLineColor: [214, 18, 126, 255]}),
+    new deck.TextLayer({id: 'wardlbl', data: W.features, visible: big, getPosition: f => f.properties.label, getText: f => f.properties.ward_name,
+      getSize: 12, getColor: [255, 255, 255, 255], outlineWidth: 3, outlineColor: [19, 36, 46, 255], fontSettings: {sdf: true},
+      fontFamily: 'Overpass, system-ui, sans-serif', fontWeight: 600, characterSet: 'auto', collisionEnabled: true, extensions: [new deck.CollisionFilterExtension()]}),
+    new deck.TextLayer({id: 'corplbl', data: C.features, getPosition: f => f.properties.label, getText: f => f.properties.corporation,
+      getSize: big ? 16 : 22, getColor: [255, 255, 255, 255], outlineWidth: 4, outlineColor: [19, 36, 46, 255], fontSettings: {sdf: true},
+      fontFamily: 'Overpass, system-ui, sans-serif', fontWeight: 800, updateTriggers: {getSize: big}})
+  ].filter(Boolean);
+}
+const render = () => deckgl.setProps({layers: layers()});
+
+function select(f, zoom) {
+  S.sel = f; $('#sel').innerHTML = f ? info(f.properties) : '';
+  if (f && zoom) {
+    const xs = [], ys = []; JSON.stringify(f.geometry.coordinates).match(/-?\d+\.\d+,-?\d+\.\d+/g).forEach(s => { const [x, y] = s.split(','); xs.push(+x); ys.push(+y); });
+    S.zoom = 14; deckgl.setProps({initialViewState: {longitude: (Math.min(...xs) + Math.max(...xs)) / 2, latitude: (Math.min(...ys) + Math.max(...ys)) / 2, zoom: 14, minZoom: 9, maxZoom: 16,
+      transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900}});
+  }
+  render();
+}
+
+async function loadSat() {
+  const m = $('#satmsg'); m.textContent = 'Loading satellite imagery…';
+  try {
+    const tiles = await get('sat/tiles.json'); let done = 0, bytes = 0;
+    S.sat = await Promise.all(tiles.map(async t => { const r = await fetch(t.f); if (!r.ok) throw new Error(t.f + ' ' + r.status);
+      const b = await r.blob(); bytes += b.size; const img = await createImageBitmap(b);
+      m.textContent = `Loading satellite imagery… ${++done} of ${tiles.length} (${(bytes / 1e6).toFixed(1)} MB)`; return {img, b: t.b}; }));
+    m.textContent = 'Basemap: Sentinel-2 true colour, 10 m pixels, Jan–Feb 2026.';
+  } catch (e) { m.textContent = 'Satellite imagery could not load: ' + e.message; }
+  render();
+}
+
+async function init() {
+  [W, Z, C] = await Promise.all(['wards.json', 'zones.json', 'corporations.json'].map(get));
+  zonePaths = rings(Z); corpPaths = rings(C);
+  const n = Object.fromEntries(C.features.map(f => [f.properties.corporation, f.properties.n_wards]));
+  $('#corps').innerHTML = ORDER.map(c => `<button data-c="${c}" aria-pressed="false"><i style="background:${CORP[c]}"></i><span>${c}</span><span>${n[c]} wards</span></button>`).join('');
+  const nz = new Set(Z.features.map(f => f.properties.zone_label)).size;
+  $('#zones').parentElement.lastChild.textContent = ` Zone borders (${nz} zones)`;
+  const names = W.features.map(f => [`${f.properties.ward_name} (${f.properties.corporation} ${f.properties.ward_no})`, f]).sort((a, b) => a[0].localeCompare(b[0]));
+  S.byName = new Map(names);
+  $('#wl').innerHTML = names.map(([s]) => `<option value="${esc(s)}">`).join('');
+  deckgl = new deck.Deck({parent: $('#map'), controller: true,
+    initialViewState: {longitude: 77.60, latitude: 12.975, zoom: S.zoom, minZoom: 9, maxZoom: 16},
+    onViewStateChange: ({viewState}) => { const was = S.zoom >= 14; S.zoom = viewState.zoom; if (was !== S.zoom >= 14) render(); },
+    getTooltip: ({object, layer}) => object && layer && layer.id === 'wards' && matchMedia('(hover: hover)').matches
+      ? {html: `<div class="tt">${info(object.properties)}</div>`, style: {background: 'var(--panel)', color: 'var(--ink)', border: '1px solid var(--line)', borderRadius: '8px', padding: '10px 12px', font: '13px/1.45 Overpass, system-ui, sans-serif', maxWidth: '300px', boxShadow: '0 4px 18px #0003'}} : null,
+    onClick: ({object, layer}) => select(object && layer && layer.id === 'wards' ? object : null),
+    layers: []});
+  const fit = () => { if (innerWidth > 700) deckgl.setProps({initialViewState: {longitude: 77.55, latitude: 12.975, zoom: innerWidth > 1300 ? 10.6 : 10.2, minZoom: 9, maxZoom: 16}}); };
+  fit(); render(); $('#load').remove(); loadSat();
+}
+
+$('#corps').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c;
+  S.on.has(c) ? S.on.delete(c) : S.on.add(c);
+  for (const x of $('#corps').children) x.setAttribute('aria-pressed', S.on.has(x.dataset.c));
+  $('#corps').classList.toggle('some', S.on.size > 0); $('#clear').hidden = !S.on.size; render(); });
+$('#clear').addEventListener('click', () => { S.on.clear(); for (const x of $('#corps').children) x.setAttribute('aria-pressed', false); $('#corps').classList.remove('some'); $('#clear').hidden = true; render(); });
+$('#q').addEventListener('change', e => { const f = S.byName.get(e.target.value); if (f) select(f, true); });
+$('#op').addEventListener('input', e => { S.op = +e.target.value; render(); });
+$('#zones').addEventListener('change', e => { S.zones = e.target.checked; render(); });
+$('#hide').addEventListener('click', e => { const p = $('#panel'), min = p.classList.toggle('min'); e.target.textContent = min ? 'Show' : 'Hide'; e.target.setAttribute('aria-expanded', !min); });
+init().catch(e => { $('#load').textContent = 'The ward map could not load: ' + e.message; });
+}
+</script>
+</body>
+</html>
