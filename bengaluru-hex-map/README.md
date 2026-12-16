@@ -12,6 +12,12 @@ its data from open sources.
 The page loads deck.gl 9.4.2 and h3-js 4.5.0 from unpkg. The satellite basemap is
 bundled as JPEG tiles in `web/sat/`.
 
+The left panel has three sections: Roads (simple grey or coloured by type), Hexagons
+(building density, road density, livability score, green share, street grid, block size;
+10 ha cells only) and other layers (metro, water, boundaries). The other metrics
+(both packed tight, building × road mix, coverage, gaps, building size, data source) and
+the 74 ha cells are still in the data files but no longer shown.
+
 ## Rebuild the data
 
 All FOSS: pyarrow, shapely, geopandas, h3, rasterio, pillow. Reads a pinned Overture
