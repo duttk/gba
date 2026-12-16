@@ -70,7 +70,7 @@ a{color:var(--acc)}
 }
 </style>
 </head>
-<body>
+<body class="sat">
 <div id="load">Loading the map data…</div>
 <div id="map"></div>
 <aside class="panel" id="panel">
@@ -78,8 +78,8 @@ a{color:var(--acc)}
  <div class="head">
   <h1>Greater Bengaluru Exploration</h1>
   <div class="res" id="base" aria-label="Basemap">
-   <button data-b="plain" aria-pressed="true">Plain</button>
-   <button data-b="sat">Satellite</button>
+   <button data-b="plain" aria-pressed="false">Plain</button>
+   <button data-b="sat" aria-pressed="true">Satellite</button>
   </div>
   <div class="stat" id="satmsg" style="font-size:13px;color:var(--mute);margin-top:4px"></div>
  </div>
@@ -88,11 +88,11 @@ a{color:var(--acc)}
   <label class="sech"><input type="checkbox" id="l_rd" checked><h2>Roads</h2></label>
   <div id="rdbody">
    <div class="res" id="rdmode">
-    <button data-v="simple" aria-pressed="false">Simple</button>
-    <button data-v="type" aria-pressed="true">By type</button>
+    <button data-v="simple" aria-pressed="true">Simple</button>
+    <button data-v="type" aria-pressed="false">By type</button>
    </div>
-   <p class="note" id="rdsimple" hidden>Major roads (motorway to secondary) in grey.</p>
-   <div class="rh" id="rhbox">
+   <p class="note" id="rdsimple">Major roads (motorway to secondary) in grey.</p>
+   <div class="rh" id="rhbox" hidden>
     <div id="rhrows"></div>
     <p class="note" id="rhmsg">Local, service and unknown roads download about 1.8 MB more when first switched on. Click a road for its details.</p>
    </div>
@@ -109,8 +109,8 @@ a{color:var(--acc)}
    </div>
    <div class="lbl">Livability</div>
    <div class="seg" id="metric2">
-    <button data-m="liv" aria-pressed="true">Livability score</button>
-    <button data-m="green" aria-pressed="false">Green share</button>
+    <button data-m="liv" aria-pressed="false">Livability score</button>
+    <button data-m="green" aria-pressed="true">Green share</button>
     <button data-m="grid" aria-pressed="false">Street grid</button>
     <button data-m="blocks" aria-pressed="false">Block size</button>
    </div>
@@ -123,7 +123,7 @@ a{color:var(--acc)}
     <button class="link" id="rreset">Show all</button>
    </div>
    <div class="stat" id="stat"></div>
-   <div class="rr" style="margin-top:8px"><label for="op">Opacity</label><input type="range" id="op" min="10" max="100" value="90"></div>
+   <div class="rr" style="margin-top:8px"><label for="op">Opacity</label><input type="range" id="op" min="10" max="100" value="65"></div>
   </div>
  </section>
 
@@ -193,8 +193,8 @@ const CONT = {
   green: {raw: 'green_pct', pct: 'p_green', unit: '% green', title: 'Green share, % of land with NDVI ≥ 0.4', ramp: GREEN, d: 0},
   cover: {raw: 'cover_pct', pct: 'p_cover', unit: '% roof cover', title: 'Building coverage, % of land under roofs', ramp: RAMP, d: 0},
   medfp: {raw: 'med_fp', pct: 'p_medfp', unit: 'm² median footprint', title: 'Median building footprint, m²', ramp: RAMP, d: 0}};
-const RHS = {on:true, tiers:new Set([1,2,3,4,5]), minor:null, loading:false, major:null};
-const S = {metro:true, base:'plain', sat:null, show:{hex:true, water:true, roads:false, bounds:true}, op:90, metric:'liv', res:'9', top:20, bi:new Set(), rng:{bld:[0,100], road:[0,100], src:[0,100], liv:[0,100], grid:[0,100], blocks:[0,100], gaps:[0,100], green:[0,100], cover:[0,100], medfp:[0,100]}, zoom:10.4, data:{}, thr:{}, breaks:{}};
+const RHS = {on:false, tiers:new Set([1,2,3,4,5]), minor:null, loading:false, major:null};
+const S = {metro:true, base:'sat', sat:null, show:{hex:true, water:true, roads:true, bounds:true}, op:65, metric:'green', res:'9', top:20, bi:new Set(), rng:{bld:[0,100], road:[0,100], src:[0,100], liv:[0,100], grid:[0,100], blocks:[0,100], gaps:[0,100], green:[50,100], cover:[0,100], medfp:[0,100]}, zoom:10.4, data:{}, thr:{}, breaks:{}};
 const dark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 
 async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
@@ -371,7 +371,7 @@ function render() { const res = curRes(); S.thr = jointThr(res); legend(res); st
       layers: []});
     const fit = () => { if (innerWidth > 700) deckgl.setProps({initialViewState: {longitude: 77.56, latitude: 12.975, zoom: innerWidth > 1300 ? 10.6 : 10.2, minZoom: 9, maxZoom: 16}}); };
     fit(); S.zoom = innerWidth > 1300 ? 10.6 : 10.2;
-    render(); $('#load').remove(); rhLoad();
+    render(); $('#load').remove(); document.body.classList.add('sat'); loadSat();
   } catch (e) { $('#load').textContent = 'The map data could not load: ' + e.message; }
 })();
 
@@ -400,7 +400,7 @@ $('#base').addEventListener('click', e => { const b = e.target.closest('button')
   if (S.base === 'sat') { if (S.op > 70) { S.op = 65; $('#op').value = 65; } if (!S.sat) { loadSat(); return; } }
   render(); });
 for (const k of ['water', 'bounds']) $('#l_' + k).addEventListener('change', e => { S.show[k] = e.target.checked; render(); });
-S.roadMode = 'type';
+S.roadMode = 'simple';
 function roadsSync() { const on = $('#l_rd').checked; $('#rdbody').hidden = !on;
   S.show.roads = on && S.roadMode === 'simple'; RHS.on = on && S.roadMode === 'type';
   $('#rhbox').hidden = S.roadMode !== 'type'; $('#rdsimple').hidden = S.roadMode !== 'simple';
