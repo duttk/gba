@@ -12,6 +12,12 @@ its data from open sources.
 The page loads deck.gl 9.4.2 and h3-js 4.5.0 from unpkg. The satellite basemap is
 bundled as JPEG tiles in `web/sat/`.
 
+The left panel has three sections: Roads (simple grey or coloured by type), Hexagons
+(building density, road density, livability score, green share, street grid, block size;
+10 ha cells only) and other layers (metro, water, boundaries). The other metrics
+(both packed tight, building × road mix, coverage, gaps, building size, data source) and
+the 74 ha cells are still in the data files but no longer shown.
+
 ## Rebuild the data
 
 All FOSS: pyarrow, shapely, geopandas, h3, rasterio, pillow. Reads a pinned Overture
@@ -43,6 +49,29 @@ basemap, shaded by corporation, with zone and corporation borders and ward detai
 It reads kaun-city/kaun's GeoJSON copy of OpenCity's "GBA Final Wards Map With Population -
 Dec 2025" KML at a pinned commit, because data.opencity.in blocks scripts. Pass another copy
 as the first argument to use it. Corporation and zone borders are made by merging the wards.
+
+## Road hierarchy
+
+The main map has a "Road hierarchy" layer that colours every road by type, following the
+urban road classes of IRC 86-2018 and the Indian OSM tagging convention:
+
+| Tier | Type | OSM `highway` |
+|---|---|---|
+| 1 | Expressway / elevated | motorway |
+| 2 | Highway and ring road (NH radials, ORR) | trunk |
+| 3 | Arterial (state highways, major city roads) | primary |
+| 4 | Sub-arterial | secondary |
+| 5 | Collector | tertiary, unclassified |
+| 6 | Local street | residential, living_street |
+| 7 | Service road | service |
+| 8 | Type unknown | road |
+
+Local streets named "... Main Road" or "... Feet Road" are flagged (`m` in the data) but
+stay in tier 6. Km per tier are in `data/road_tiers_km.csv`.
+
+    python pipeline/10_road_hierarchy.py    # -> web/roads_major.json (tiers 1-5), web/roads_minor.json (6-8)
+
+The minor file (about 9 MB, 1.8 MB gzipped) loads only when tiers 6 to 8 are switched on.
 
 `python pipeline/check_areas.py` prints the reference-area check (`data/reference_areas.csv`).
 

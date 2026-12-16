@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greater Bengaluru density map</title>
-<meta name="claude:search" content="An interactive hexagon map of Greater Bengaluru showing building density, road density, green cover, building size, a livability score built from green cover, density, block size, building gaps and street-grid order, metro lines and where buildings and roads are both packed tightly. Pick a metric, slide to highlight the top share of cells, and hover a hexagon for its numbers. A full-screen map with a legend panel in the margin, like a survey sheet or a choropleth atlas.">
+<title>Greater Bengaluru Exploration</title>
+<meta name="claude:search" content="An interactive hexagon map of Greater Bengaluru showing building density, road density, green cover, building size, a livability score built from green cover, density, block size, building gaps and street-grid order, metro lines, roads coloured by type from expressway to local street, and where buildings and roads are both packed tightly. Pick a metric, slide to highlight the top share of cells, and click a hexagon or road for its numbers. A full-screen map with a legend panel in the margin, like a survey sheet or a choropleth atlas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -38,9 +38,17 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:8px 10px;borde
 .bigrid button{border:0;padding:0;margin:0;cursor:pointer;border-radius:3px}
 .bigrid.some button{opacity:.3}.bigrid.some button[aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 3px var(--ink)}
 .rr{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;font-size:13px;color:var(--mute)}
-.chk{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.chk{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--acc);flex:none}
 .mleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}.mleg span{display:flex;align-items:center;gap:6px}
 .mleg line{stroke:var(--ink);stroke-width:3.5}.mleg .ml1{stroke-dasharray:6 4}.mleg .ml2{stroke-dasharray:2 3;stroke-width:3;opacity:.75}
+.rh{margin:2px 0 0 26px}.rh .chk{min-height:30px;font-size:13px}.rh .chk input{width:16px;height:16px;flex:none}
+.rh .sw{display:inline-block;width:26px;border-radius:2px;flex:none;box-shadow:0 0 0 1px #0004}.rh .km{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.rh .note{font-size:12px;color:var(--mute);margin:4px 0}
+.head{border-bottom:1px solid var(--line);padding-bottom:12px}.head h1{margin-bottom:10px}
+.sec{border-bottom:1px solid var(--line);padding:12px 0}
+.sec h2{font-size:17px;font-weight:800;margin:0 0 6px}
+.sech{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px}.sech h2{margin:0}.sech input{width:18px;height:18px;accent-color:var(--acc);flex:none}.sech .note{margin-left:auto}
+.note{font-size:12px;color:var(--mute);margin:4px 0}
 .link{font:inherit;font-size:13px;background:none;border:0;color:var(--acc);text-decoration:underline;cursor:pointer;padding:6px 0;min-height:32px}
 .stat{font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}
 .stat b{font-size:20px;font-weight:800;color:var(--acc)}
@@ -62,95 +70,93 @@ a{color:var(--acc)}
 }
 </style>
 </head>
-<body>
+<body class="sat">
 <div id="load">Loading the map data…</div>
 <div id="map"></div>
 <aside class="panel" id="panel">
  <button id="hide" aria-expanded="true">Hide</button>
- <h1>Where Bengaluru is packed tight, and where it breathes</h1>
- <p class="sub">Buildings, roads and green cover per hexagon across all of Greater Bengaluru (GBA, 717 km²). Click a cell for its numbers.</p>
-
- <div class="lbl">Show</div>
- <div class="seg" id="metric">
-  <button data-m="joint" aria-pressed="true">Both packed tight</button>
-  <button data-m="bi">Building × road mix</button>
-  <button data-m="bld">Building density</button>
-  <button data-m="road">Road density</button>
-  <button data-m="liv">Livability score</button>
-  <button data-m="green">Green share</button>
-  <button data-m="cover">Building coverage</button>
-  <button data-m="grid">Street grid</button>
-  <button data-m="blocks">Block size</button>
-  <button data-m="gaps">Gaps between buildings</button>
-  <button data-m="medfp">Building size</button>
-  <button data-m="src">Building data source</button>
+ <div class="head">
+  <h1>Greater Bengaluru Exploration</h1>
+  <div class="res" id="base" aria-label="Basemap">
+   <button data-b="plain" aria-pressed="false">Plain</button>
+   <button data-b="sat" aria-pressed="true">Satellite</button>
+  </div>
+  <div class="stat" id="satmsg" style="font-size:13px;color:var(--mute);margin-top:4px"></div>
  </div>
 
- <div class="lbl" id="legt"></div>
- <div class="legend" id="legend"></div>
- <div id="topbox">
-  <div class="lbl"><label for="top">Highlight top <span id="topv">20</span>% of cells</label></div>
-  <input type="range" id="top" min="1" max="100" value="20">
- </div>
- <div id="rangebox">
-  <div class="lbl" id="rangev"></div>
-  <div class="rr"><label for="rlo">From</label><input type="range" id="rlo" min="0" max="100" value="0"></div>
-  <div class="rr"><label for="rhi">To</label><input type="range" id="rhi" min="0" max="100" value="100"></div>
-  <button class="link" id="rreset">Show all</button>
- </div>
- <div class="stat" id="stat"></div>
+ <section class="sec">
+  <label class="sech"><input type="checkbox" id="l_rd" checked><h2>Roads</h2></label>
+  <div id="rdbody">
+   <div class="res" id="rdmode">
+    <button data-v="simple" aria-pressed="true">Simple</button>
+    <button data-v="type" aria-pressed="false">By type</button>
+   </div>
+   <p class="note" id="rdsimple">Major roads (motorway to secondary) in grey.</p>
+   <div class="rh" id="rhbox" hidden>
+    <div id="rhrows"></div>
+    <p class="note" id="rhmsg">Local, service and unknown roads download about 1.8 MB more when first switched on. Click a road for its details.</p>
+   </div>
+  </div>
+ </section>
 
- <div class="lbl">Hexagon size</div>
- <div class="res" id="res">
-  <button data-r="auto" aria-pressed="true">Auto</button>
-  <button data-r="9">10 ha</button>
-  <button data-r="8">74 ha</button>
- </div>
+ <section class="sec">
+  <label class="sech"><input type="checkbox" id="l_hex" checked><h2>Hexagons</h2><span class="note">10 ha cells</span></label>
+  <div id="hexbody">
+   <div class="lbl">Density</div>
+   <div class="seg" id="metric">
+    <button data-m="bld" aria-pressed="false">Building density</button>
+    <button data-m="road" aria-pressed="false">Road density</button>
+   </div>
+   <div class="lbl">Livability</div>
+   <div class="seg" id="metric2">
+    <button data-m="liv" aria-pressed="false">Livability score</button>
+    <button data-m="green" aria-pressed="true">Green share</button>
+    <button data-m="grid" aria-pressed="false">Street grid</button>
+    <button data-m="blocks" aria-pressed="false">Block size</button>
+   </div>
+   <div class="lbl" id="legt"></div>
+   <div class="legend" id="legend"></div>
+   <div id="rangebox">
+    <div class="lbl" id="rangev"></div>
+    <div class="rr"><label for="rlo">From</label><input type="range" id="rlo" min="0" max="100" value="0"></div>
+    <div class="rr"><label for="rhi">To</label><input type="range" id="rhi" min="0" max="100" value="100"></div>
+    <button class="link" id="rreset">Show all</button>
+   </div>
+   <div class="stat" id="stat"></div>
+   <div class="rr" style="margin-top:8px"><label for="op">Opacity</label><input type="range" id="op" min="10" max="100" value="65"></div>
+  </div>
+ </section>
 
- <div class="lbl">Basemap</div>
- <div class="res" id="base">
-  <button data-b="plain" aria-pressed="true">Plain</button>
-  <button data-b="sat">Satellite</button>
- </div>
- <div class="stat" id="satmsg" style="font-size:13px;color:var(--mute)"></div>
-
- <div class="lbl">Layers</div>
- <label class="chk"><input type="checkbox" id="l_hex" checked> Hexagon data</label>
- <div class="rr"><label for="op">Opacity</label><input type="range" id="op" min="10" max="100" value="90"></div>
- <label class="chk"><input type="checkbox" id="l_water" checked> Lakes and water</label>
- <label class="chk"><input type="checkbox" id="l_roads" checked> Major roads</label>
- <label class="chk"><input type="checkbox" id="l_bounds" checked> GBA and corporation boundaries</label>
- <label class="chk"><input type="checkbox" id="metro" checked> Metro lines (Namma Metro, as mapped in OpenStreetMap)</label>
- <div class="mleg" id="mleg">
-  <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml0"/></svg>Open</span>
-  <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml1"/></svg>Under construction</span>
-  <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml2"/></svg>Proposed</span>
- </div>
-
- <div class="lbl"><label for="q">Go to a place</label></div>
- <input type="search" id="q" list="places" placeholder="e.g. Whitefield">
- <datalist id="places"></datalist>
+ <section class="sec">
+  <h2>Other layers</h2>
+  <label class="chk"><input type="checkbox" id="metro" checked> Metro lines (Namma Metro, as mapped in OpenStreetMap)</label>
+  <div class="mleg" id="mleg">
+   <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml0"/></svg>Open</span>
+   <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml1"/></svg>Under construction</span>
+   <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml2"/></svg>Proposed</span>
+  </div>
+  <label class="chk"><input type="checkbox" id="l_water" checked> Lakes and water</label>
+  <label class="chk"><input type="checkbox" id="l_bounds" checked> GBA and corporation boundaries</label>
+ </section>
 
  <details>
   <summary>How it is measured</summary>
   <ul>
-   <li><b>Cells</b> are H3 hexagons: resolution 9 (about 10 ha) up close, resolution 8 (about 74 ha) zoomed out. Auto switches at zoom 11.</li>
+   <li><b>Cells</b> are H3 hexagons at resolution 9, about 10 ha each.</li>
    <li><b>Land</b> is the part of a cell inside the GBA boundary, minus lakes, tanks, rivers and other water polygons.</li>
    <li><b>Building density</b> is buildings per hectare of land, counting each building in the cell that holds its centroid.</li>
    <li><b>Road density</b> is km of drivable road per km² of land: motorway, trunk, primary, secondary, tertiary, unclassified, residential and living streets, clipped to each cell. Service roads, tracks and paths are left out. Dual carriageways count twice.</li>
-   <li><b>Both packed tight</b> ranks every cell by each density (0 to 100) and keeps the lower of the two, so a cell scores high only when buildings and roads are both dense.</li>
-   <li><b>Building × road mix</b> splits each ranking into thirds, giving nine types from open land to dense on both.</li>
    <li><b>Green share</b> is the share of land in a cell (10 m pixels, water excluded) with NDVI of 0.4 or more, using the per-pixel median of three cloud-free Sentinel-2 scenes from 22 Jan, 1 Feb and 6 Feb 2026. It catches tree canopy, parks and street trees.</li>
-   <li><b>Building coverage</b> is total roof footprint area as a share of land.</li>
-   <li><b>Building size</b> is the median footprint area of the buildings in the cell (cells with fewer than 5 buildings are not ranked).</li>
    <li><b>Livability score</b> is the average of five city-wide ranks, each measured over the cell and its six neighbours (about 73 ha): green share, low building density, large street blocks, and large gaps between buildings, each at full weight, plus local street-grid order at half weight. The average is shown as a city percentile (0 to 100). Tested on 15 areas you named, every good area scores above every worse one. Cells under 5 buildings per ha (campuses, parks, farmland) count as non-residential and get no score. It is a rough screen, not a measure of services, traffic or air.</li>
    <li><b>Street grid</b> is the orientation order of local streets, worked out within each 10 ha cell and then averaged over its neighbours. 1 means the streets run in two perpendicular directions, 0 means they point every way. Because it is measured locally, grids that face different ways in different blocks (as in Koramangala) still count as orderly. <b>Block size</b> is the median area enclosed by drivable roads. <b>Gaps between buildings</b> is the median distance from each footprint to its nearest neighbour.</li>
-   <li>Cells with less than 2 ha of land (14 ha at the larger size) are drawn grey and left out of the rankings.</li>
+   <li><b>Road hierarchy</b> sorts every road into the urban classes of the Indian Roads Congress (IRC 86-2018), using the OpenStreetMap road type and the Indian OSM tagging convention: expressway or elevated road (motorway), highway and ring road (trunk: national highway radials, ORR), arterial (primary: state highways and major city roads), sub-arterial (secondary), collector (tertiary and unclassified) and local street (residential and living street), plus service roads and roads mapped without a type. Km are measured inside GBA, and dual carriageways count twice. Tiers 1 to 4 add up to about 1,600 km, close to GBA's own figure of 1,345 to 1,682 km of arterial and sub-arterial roads. OSM tags many layout "Main Roads" as plain residential streets, so they show as local streets here.</li>
+   <li>Cells with less than 2 ha of land are drawn grey and left out of the rankings.</li>
    <li><b>Boundary</b>: the union of the five GBA city corporations as mapped in OpenStreetMap (relations 19369533 to 19369537).</li>
   </ul>
-  <p><b>Caveats.</b> About a third of buildings (33%) in GBA come from machine-learning footprints (Google, Microsoft) rather than OpenStreetMap. ML footprints often merge row houses into one shape, which undercounts dense old areas. Use the data source view to see where this applies.</p>
+  <p><b>Caveats.</b> About a third of buildings (33%) in GBA come from machine-learning footprints (Google, Microsoft) rather than OpenStreetMap. ML footprints often merge row houses into one shape, which undercounts dense old areas.</p>
  </details>
- <p class="credit">Data: <a href="https://overturemaps.org">Overture Maps</a> release 2026-11-18.0, including © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), Google Open Buildings (CC BY 4.0) and Microsoft Building Footprints (ODbL). Metro lines: OpenStreetMap via Overture. Proposed lines are only those mappers have added, so some planned routes may be missing. Green share and satellite basemap: contains modified Copernicus Sentinel-2 data (2026), via AWS Open Data. Map: deck.gl.</p>
+ <p class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, Overture Maps, Copernicus Sentinel-2.</p>
+ <details><summary>Data sources</summary><p class="credit">Data: <a href="https://overturemaps.org">Overture Maps</a> release 2026-11-18.0, including © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), Google Open Buildings (CC BY 4.0) and Microsoft Building Footprints (ODbL). Metro lines: OpenStreetMap via Overture. Proposed lines are only those mappers have added, so some planned routes may be missing. Green share and satellite basemap: contains modified Copernicus Sentinel-2 data (2026), via AWS Open Data. Map: deck.gl.</p></details>
 </aside>
 <div id="tip"></div>
 
@@ -166,6 +172,17 @@ const GREEN = ['#f3f0d7','#dfe8b5','#b9d98e','#86c06c','#55a253','#2c7d3f','#115
 const SRC = ['#2f7f9e','#83b6c4','#e3d9c6','#eaa36b','#c8561c'].map(hex);
 const BI = [['#e8e8e8','#ace4e4','#5ac8c8'],['#dfb0d6','#a5add3','#5698b9'],['#be64ac','#8c62aa','#3b4994']].map(r => r.map(hex));
 const F = {}; // field index
+const RH = [null,
+  {n: 'Expressway / elevated', c: '#e0218a', w: 4.2},
+  {n: 'Highway and ring road', c: '#e53935', w: 3.6},
+  {n: 'Arterial', c: '#fb8c00', w: 2.8},
+  {n: 'Sub-arterial', c: '#fdd835', w: 2.2},
+  {n: 'Collector', c: '#26c6da', w: 1.6},
+  {n: 'Local street', c: '#f4f4f4', cl: '#6b7a80', w: .9},
+  {n: 'Service road', c: '#b39ddb', w: .7},
+  {n: 'Type unknown', c: '#a1887f', w: .8}];
+RH.slice(1).forEach(t => { t.rgb = hex(t.c); t.rgbl = hex(t.cl || t.c); });
+const RHCLS = {motorway: 'motorway', trunk: 'trunk', primary: 'primary', secondary: 'secondary', tertiary: 'tertiary', unclassified: 'unclassified', residential: 'residential', living_street: 'living street', service: 'service', unknown: 'road (type not set)'};
 const CONT = {
   bld: {raw: 'bld_ha', pct: 'p_bld', unit: 'buildings per ha', title: 'Buildings per ha', ramp: RAMP, d: 0},
   road: {raw: 'road_km_km2', pct: 'p_road', unit: 'road km per km²', title: 'Road km per km²', ramp: RAMP, d: 0},
@@ -176,7 +193,8 @@ const CONT = {
   green: {raw: 'green_pct', pct: 'p_green', unit: '% green', title: 'Green share, % of land with NDVI ≥ 0.4', ramp: GREEN, d: 0},
   cover: {raw: 'cover_pct', pct: 'p_cover', unit: '% roof cover', title: 'Building coverage, % of land under roofs', ramp: RAMP, d: 0},
   medfp: {raw: 'med_fp', pct: 'p_medfp', unit: 'm² median footprint', title: 'Median building footprint, m²', ramp: RAMP, d: 0}};
-const S = {metro:true, base:'plain', sat:null, show:{hex:true, water:true, roads:true, bounds:true}, op:90, metric:'joint', res:'auto', top:20, bi:new Set(), rng:{bld:[0,100], road:[0,100], src:[0,100], liv:[0,100], grid:[0,100], blocks:[0,100], gaps:[0,100], green:[0,100], cover:[0,100], medfp:[0,100]}, zoom:10.4, data:{}, thr:{}, breaks:{}};
+const RHS = {on:false, tiers:new Set([1,2,3,4,5]), minor:null, loading:false, major:null};
+const S = {metro:true, base:'sat', sat:null, show:{hex:true, water:true, roads:true, bounds:true}, op:65, metric:'green', res:'9', top:20, bi:new Set(), rng:{bld:[0,100], road:[0,100], src:[0,100], liv:[0,100], grid:[0,100], blocks:[0,100], gaps:[0,100], green:[50,100], cover:[0,100], medfp:[0,100]}, zoom:10.4, data:{}, thr:{}, breaks:{}};
 const dark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 
 async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
@@ -196,7 +214,7 @@ function prep(res, j) {
   }
   S.data[res] = rows;
 }
-const curRes = () => S.res === 'auto' ? (S.zoom < 11 ? 8 : 9) : +S.res;
+const curRes = () => 9;
 const jointThr = res => { const js = S.breaks[res].joint; return S.top >= 100 ? -1 : quant(js, 1 - S.top / 100); };
 
 function inSel(r) {
@@ -233,14 +251,12 @@ function tipHtml(r, res) {
     ['Livability score', r[F.nonres] ? 'non-residential' : r[F.livable] === null ? 'not ranked' : fmt(r[F.livable], 0) + ' / 100'], ['Street grid order', fmt(r[F.orient], 2)], ['Median block', fmt(r[F.block_ha], 2) + ' ha'], ['Gap to nearest building', fmt(r[F.gap_m], 1) + ' m'], ['Land in cell', fmt(r[F.land_ha]) + ' ha'],
     ['Building rank', r[F.p_bld] === null ? 'not ranked' : fmt(r[F.p_bld], 0) + ' / 100'],
     ['Road rank', r[F.p_road] === null ? 'not ranked' : fmt(r[F.p_road], 0) + ' / 100'],
-    ['Both packed tight', r[F.joint] === null ? 'not ranked' : fmt(r[F.joint], 0) + ' / 100'],
     ['Source: OSM / Google / MS', `${fmt(r[F.n_osm],0)} / ${fmt(r[F.n_google],0)} / ${fmt(r[F.n_ms],0)}`]];
   return `<div class="h">${res === 9 ? '10 ha' : '74 ha'} cell</div><table>${rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
 }
 
 function legend(res) {
   const m = S.metric, L = $('#legend'), T = $('#legt'), sw = a => a.map(c => `<i style="background:rgb(${c.slice(0,3)})"></i>`).join('');
-  $('#topbox').style.display = m === 'joint' ? '' : 'none';
   $('#rangebox').style.display = (CONT[m] || m === 'src') ? '' : 'none';
   if (S.rng[m]) { const [lo, hi] = S.rng[m]; $('#rlo').value = lo; $('#rhi').value = hi;
     const v = p => fmt(quant(S.breaks[res][m].sorted, Math.min(.9999, p / 100)), m === 'medfp' ? 0 : CONT[m].d || 1);
@@ -283,6 +299,7 @@ function layers() {
     new deck.GeoJsonLayer({id: 'roads', data: ctx.roads, visible: S.show.roads, stroked: true, filled: false, lineWidthUnits: 'pixels',
       getLineWidth: f => ({motorway: 2.2, trunk: 2, primary: 1.4, secondary: .8})[f.properties.class] || .8,
       getLineColor: [...ink, sat ? 150 : S.zoom < 11 ? 70 : 110], updateTriggers: {getLineColor: [dk, sat, S.zoom < 11]}}),
+    ...rhLayers(ink, dk, sat),
     new deck.GeoJsonLayer({id: 'corps', data: ctx.corps, visible: S.show.bounds, lineWidthUnits: 'pixels', getLineWidth: 1, getLineColor: [168, 85, 27, 200], getDashArray: [4, 3]}),
     new deck.GeoJsonLayer({id: 'gba', data: ctx.boundary, visible: S.show.bounds, filled: false, lineWidthUnits: 'pixels', getLineWidth: 2.2, getLineColor: [168, 85, 27, 255]}),
     new deck.GeoJsonLayer({id: 'metro-case', data: ctx.metro, visible: S.metro, lineWidthUnits: 'pixels', getLineWidth: f => f.properties.status === 'proposed' ? 4 : 6,
@@ -294,38 +311,72 @@ function layers() {
       dashJustified: true, extensions: [new deck.PathStyleExtension({dash: true})], updateTriggers: {getLineColor: [dk, sat]}})
   ];
 }
+const rhTier = p => p.t;
+const rhZoom = () => Math.max(.6, Math.min(2.2, 1 + (S.zoom - 12) * .3));
+function rhLayers(ink, dk, sat) {
+  if (!RHS.on || !RHS.major) return [];
+  const light = !dk && !sat, z = rhZoom(), key = [...RHS.tiers].join();
+  const w = f => RH[rhTier(f.properties)].w * z * (f.properties.l ? .6 : 1);
+  const col = f => { const t = RH[rhTier(f.properties)]; return [...(light ? t.rgbl : t.rgb), 255]; };
+  const common = {lineWidthUnits: 'pixels', lineWidthMinPixels: .5, filled: false, getFilterValue: f => RHS.tiers.has(rhTier(f.properties)) ? 1 : 0, filterRange: [1, 1],
+    extensions: [new deck.DataFilterExtension({filterSize: 1})], updateTriggers: {getFilterValue: key, getLineWidth: [key, z], getLineColor: [key, light]}};
+  const out = [];
+  if (RHS.minor) out.push(new deck.GeoJsonLayer({...common, id: 'rh-minor', data: RHS.minor, pickable: true,
+    getLineWidth: w, getLineColor: col, visible: [6, 7, 8].some(t => RHS.tiers.has(t))}));
+  out.push(new deck.GeoJsonLayer({...common, id: 'rh-case', data: RHS.major, getLineWidth: f => rhTier(f.properties) <= 5 ? w(f) + 1.6 : 0,
+    getLineColor: light ? [255, 255, 255, 200] : [10, 20, 26, 170], updateTriggers: {...common.updateTriggers, getLineColor: light}}));
+  out.push(new deck.GeoJsonLayer({...common, id: 'rh-major', data: RHS.major, pickable: true, getLineWidth: w, getLineColor: col}));
+  return out;
+}
+function rhRows() {
+  const km = RHS.major ? RHS.major.km : {};
+  $('#rhrows').innerHTML = RH.slice(1).map((t, i) => `<label class="chk"><input type="checkbox" data-t="${i + 1}" ${RHS.tiers.has(i + 1) ? 'checked' : ''}><span class="sw" style="height:${Math.max(2, Math.round(t.w))}px;background:${t.c}"></span>${i + 1}. ${esc(t.n)}<span class="km">${km[i + 1] ? fmt(km[i + 1], 0) + ' km' : ''}</span></label>`).join('');
+}
+async function rhLoad() {
+  const m = $('#rhmsg');
+  try {
+    if (!RHS.major) { m.textContent = 'Loading roads…'; RHS.major = await get('roads_major.json'); rhRows(); m.textContent = 'Tiers 6 to 8 download about 1.8 MB more when first ticked. Click a road for its details.'; }
+    if (!RHS.minor && !RHS.loading && [6, 7, 8].some(t => RHS.tiers.has(t))) {
+      RHS.loading = true; m.textContent = 'Loading local, service and unknown roads (about 1.8 MB)…';
+      RHS.minor = await get('roads_minor.json'); RHS.loading = false; m.textContent = 'Click a road for its details.';
+    }
+  } catch (e) { RHS.loading = false; m.textContent = 'Roads could not load: ' + e.message; }
+  render();
+}
+function roadTip(p) {
+  const t = rhTier(p), fl = p.b === 1 ? 'Flyover or bridge' : p.b === 2 ? 'Tunnel or underpass' : '';
+  const rows = [['Type', `${t}. ${RH[t].n}`], ['OSM class', RHCLS[p.class] || p.class], ...(p.r ? [['Route', p.r]] : []),
+...(fl ? [['Structure', fl]] : []), ...(p.l ? [['Ramp', 'Slip road or link']] : [])];
+  return `<div class="h">${esc(p.n || 'Unnamed road')}</div><table>${rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
+}
 function render() { const res = curRes(); S.thr = jointThr(res); legend(res); stat(res); deckgl.setProps({layers: layers()}); }
 
 (async () => {
   try {
-    const [r8, r9, c, mt] = await Promise.all([get('hex_r8.json'), get('hex_r9.json'), get('context.json'), get('metro.json')]);
-    prep(8, r8); prep(9, r9); ctx = c; ctx.metro = mt;
-    $('#places').innerHTML = ctx.labels.map(l => `<option value="${esc(l.n)}">`).join('');
+    const [r9, c, mt] = await Promise.all([get('hex_r9.json'), get('context.json'), get('metro.json')]);
+    prep(9, r9); ctx = c; ctx.metro = mt;
     deckgl = new deck.Deck({parent: $('#map'), controller: true,
       initialViewState: {longitude: 77.60, latitude: 12.975, zoom: S.zoom, minZoom: 9, maxZoom: 16},
-      onViewStateChange: ({viewState}) => { const before = curRes(), bz = S.zoom; S.zoom = viewState.zoom; if (curRes() !== before || (bz < 11.3) !== (S.zoom < 11.3) || (bz < 11) !== (S.zoom < 11)) render(); return viewState; },
+      onViewStateChange: ({viewState}) => { const before = curRes(), bz = S.zoom; S.zoom = viewState.zoom; if (curRes() !== before || (RHS.on && Math.round(bz * 2) !== Math.round(S.zoom * 2)) || (bz < 11.3) !== (S.zoom < 11.3) || (bz < 11) !== (S.zoom < 11)) render(); return viewState; },
       getTooltip: null,
       onHover: ({object, x, y}) => { if (S.pinned) return; const t = $('#tip');
         if (!object || Array.isArray(object)) { t.style.display = 'none'; return; }  // no hover box for cells
+        if (object.properties.t) { showTip(roadTip(object.properties), x, y); return; }
         showTip(`<div class="h">${esc(object.properties.name)}</div>${esc({open: 'Open', construction: 'Under construction', proposed: 'Proposed'}[object.properties.status])} · OpenStreetMap`, x, y); },
       onClick: ({object, x, y}) => { const t = $('#tip');
         if (object && Array.isArray(object)) { S.pinned = true; showTip(tipHtml(object, curRes()), x, y); }
+        else if (object && object.properties && object.properties.t) { S.pinned = true; showTip(roadTip(object.properties), x, y); }
         else { S.pinned = false; t.style.display = 'none'; } },
       onDragStart: () => { S.pinned = false; $('#tip').style.display = 'none'; },
       layers: []});
     const fit = () => { if (innerWidth > 700) deckgl.setProps({initialViewState: {longitude: 77.56, latitude: 12.975, zoom: innerWidth > 1300 ? 10.6 : 10.2, minZoom: 9, maxZoom: 16}}); };
     fit(); S.zoom = innerWidth > 1300 ? 10.6 : 10.2;
-    render(); $('#load').remove();
+    render(); $('#load').remove(); document.body.classList.add('sat'); loadSat();
   } catch (e) { $('#load').textContent = 'The map data could not load: ' + e.message; }
 })();
 
-$('#metric').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  for (const x of $('#metric').children) x.setAttribute('aria-pressed', x === b); S.metric = b.dataset.m; render(); });
-$('#res').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  for (const x of $('#res').children) x.setAttribute('aria-pressed', x === b); S.res = b.dataset.r; render(); });
-$('#top').addEventListener('input', e => { S.top = +e.target.value; $('#topv').textContent = S.top; render(); });
-$('#q').addEventListener('change', e => { const q = e.target.value.trim().toLowerCase(); if (!ctx || !q) return; const l = ctx.labels.find(l => l.n.toLowerCase() === q) || ctx.labels.find(l => l.n.toLowerCase().startsWith(q)) || ctx.labels.find(l => l.n.toLowerCase().includes(q));
-  if (!l) return; S.zoom = 13.5; deckgl.setProps({initialViewState: {longitude: l.p[0], latitude: l.p[1], zoom: 13.5, minZoom: 9, maxZoom: 16, transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900}}); render(); });
+for (const g of ['#metric', '#metric2']) $(g).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  for (const x of document.querySelectorAll('#metric button, #metric2 button')) x.setAttribute('aria-pressed', x === b); S.metric = b.dataset.m; render(); });
 $('#legend').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'biclear') S.bi.clear(); else if (b.dataset.k) { const k = b.dataset.k; S.bi.has(k) ? S.bi.delete(k) : S.bi.add(k); } else return; render(); });
 const onRange = e => { const m = S.metric; if (!S.rng[m]) return; let lo = +$('#rlo').value, hi = +$('#rhi').value;
@@ -348,7 +399,18 @@ $('#base').addEventListener('click', e => { const b = e.target.closest('button')
   document.body.classList.toggle('sat', S.base === 'sat');
   if (S.base === 'sat') { if (S.op > 70) { S.op = 65; $('#op').value = 65; } if (!S.sat) { loadSat(); return; } }
   render(); });
-for (const k of ['hex', 'water', 'roads', 'bounds']) $('#l_' + k).addEventListener('change', e => { S.show[k] = e.target.checked; render(); });
+for (const k of ['water', 'bounds']) $('#l_' + k).addEventListener('change', e => { S.show[k] = e.target.checked; render(); });
+S.roadMode = 'simple';
+function roadsSync() { const on = $('#l_rd').checked; $('#rdbody').hidden = !on;
+  S.show.roads = on && S.roadMode === 'simple'; RHS.on = on && S.roadMode === 'type';
+  $('#rhbox').hidden = S.roadMode !== 'type'; $('#rdsimple').hidden = S.roadMode !== 'simple';
+  if (RHS.on) rhLoad(); else if (deckgl) render(); }
+$('#l_rd').addEventListener('change', roadsSync);
+$('#rdmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  for (const x of $('#rdmode').children) x.setAttribute('aria-pressed', x === b); S.roadMode = b.dataset.v; roadsSync(); });
+$('#l_hex').addEventListener('change', e => { S.show.hex = e.target.checked; $('#hexbody').hidden = !S.show.hex; render(); });
+$('#rhrows').addEventListener('change', e => { const t = +e.target.dataset.t; if (!t) return; e.target.checked ? RHS.tiers.add(t) : RHS.tiers.delete(t); rhLoad(); });
+rhRows();
 $('#op').addEventListener('input', e => { S.op = +e.target.value; render(); });
 $('#metro').addEventListener('change', e => { S.metro = e.target.checked; $('#mleg').style.opacity = S.metro ? 1 : .4; render(); });
 $('#hide').addEventListener('click', e => { const p = $('#panel'), min = p.classList.toggle('min'); e.target.textContent = min ? 'Show' : 'Hide'; e.target.setAttribute('aria-expanded', !min); });
