@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Greater Bengaluru density map</title>
-<meta name="claude:search" content="An interactive hexagon map of Greater Bengaluru showing building density, road density, green cover, building size, a livability score built from green cover, density, block size, building gaps and street-grid order, metro lines and where buildings and roads are both packed tightly. Pick a metric, slide to highlight the top share of cells, and hover a hexagon for its numbers. A full-screen map with a legend panel in the margin, like a survey sheet or a choropleth atlas.">
+<meta name="claude:search" content="An interactive hexagon map of Greater Bengaluru showing building density, road density, green cover, building size, a livability score built from green cover, density, block size, building gaps and street-grid order, metro lines, roads coloured by type from expressway to local street, and where buildings and roads are both packed tightly. Pick a metric, slide to highlight the top share of cells, and click a hexagon or road for its numbers. A full-screen map with a legend panel in the margin, like a survey sheet or a choropleth atlas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -70,8 +70,8 @@ a{color:var(--acc)}
 <div id="map"></div>
 <aside class="panel" id="panel">
  <button id="hide" aria-expanded="true">Hide</button>
- <h1>Where Bengaluru is packed tight, and where it breathes</h1>
- <p class="sub">Buildings, roads and green cover per hexagon across all of Greater Bengaluru (GBA, 717 km²). Click a cell for its numbers.</p>
+ <h1>Greater Bengaluru: density, green and roads</h1>
+ <p class="sub">Building density, green cover, livability and road types across all of Greater Bengaluru (GBA, 717 km²). Click a hexagon or a road for details.</p>
 
  <div class="lbl">Show</div>
  <div class="seg" id="metric">
@@ -135,9 +135,6 @@ a{color:var(--acc)}
   <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml2"/></svg>Proposed</span>
  </div>
 
- <div class="lbl"><label for="q">Go to a place</label></div>
- <input type="search" id="q" list="places" placeholder="e.g. Whitefield">
- <datalist id="places"></datalist>
 
  <details>
   <summary>How it is measured</summary>
@@ -326,11 +323,11 @@ function rhLayers(ink, dk, sat) {
   const common = {lineWidthUnits: 'pixels', lineWidthMinPixels: .5, filled: false, getFilterValue: f => RHS.tiers.has(rhTier(f.properties)) ? 1 : 0, filterRange: [1, 1],
     extensions: [new deck.DataFilterExtension({filterSize: 1})], updateTriggers: {getFilterValue: key, getLineWidth: [key, z], getLineColor: [key, light]}};
   const out = [];
-  if (RHS.minor) out.push(new deck.GeoJsonLayer({...common, id: 'rh-minor', data: RHS.minor, pickable: true, autoHighlight: true, highlightColor: [214, 18, 126, 255],
+  if (RHS.minor) out.push(new deck.GeoJsonLayer({...common, id: 'rh-minor', data: RHS.minor, pickable: true,
     getLineWidth: w, getLineColor: col, visible: [6, 7, 8].some(t => RHS.tiers.has(t))}));
   out.push(new deck.GeoJsonLayer({...common, id: 'rh-case', data: RHS.major, getLineWidth: f => rhTier(f.properties) <= 5 ? w(f) + 1.6 : 0,
     getLineColor: light ? [255, 255, 255, 200] : [10, 20, 26, 170], updateTriggers: {...common.updateTriggers, getLineColor: light}}));
-  out.push(new deck.GeoJsonLayer({...common, id: 'rh-major', data: RHS.major, pickable: true, autoHighlight: true, highlightColor: [214, 18, 126, 255], getLineWidth: w, getLineColor: col}));
+  out.push(new deck.GeoJsonLayer({...common, id: 'rh-major', data: RHS.major, pickable: true, getLineWidth: w, getLineColor: col}));
   return out;
 }
 function rhRows() {
@@ -360,7 +357,6 @@ function render() { const res = curRes(); S.thr = jointThr(res); legend(res); st
   try {
     const [r8, r9, c, mt] = await Promise.all([get('hex_r8.json'), get('hex_r9.json'), get('context.json'), get('metro.json')]);
     prep(8, r8); prep(9, r9); ctx = c; ctx.metro = mt;
-    $('#places').innerHTML = ctx.labels.map(l => `<option value="${esc(l.n)}">`).join('');
     deckgl = new deck.Deck({parent: $('#map'), controller: true,
       initialViewState: {longitude: 77.60, latitude: 12.975, zoom: S.zoom, minZoom: 9, maxZoom: 16},
       onViewStateChange: ({viewState}) => { const before = curRes(), bz = S.zoom; S.zoom = viewState.zoom; if (curRes() !== before || (RHS.on && Math.round(bz * 2) !== Math.round(S.zoom * 2)) || (bz < 11.3) !== (S.zoom < 11.3) || (bz < 11) !== (S.zoom < 11)) render(); return viewState; },
@@ -386,8 +382,6 @@ $('#metric').addEventListener('click', e => { const b = e.target.closest('button
 $('#res').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   for (const x of $('#res').children) x.setAttribute('aria-pressed', x === b); S.res = b.dataset.r; render(); });
 $('#top').addEventListener('input', e => { S.top = +e.target.value; $('#topv').textContent = S.top; render(); });
-$('#q').addEventListener('change', e => { const q = e.target.value.trim().toLowerCase(); if (!ctx || !q) return; const l = ctx.labels.find(l => l.n.toLowerCase() === q) || ctx.labels.find(l => l.n.toLowerCase().startsWith(q)) || ctx.labels.find(l => l.n.toLowerCase().includes(q));
-  if (!l) return; S.zoom = 13.5; deckgl.setProps({initialViewState: {longitude: l.p[0], latitude: l.p[1], zoom: 13.5, minZoom: 9, maxZoom: 16, transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900}}); render(); });
 $('#legend').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'biclear') S.bi.clear(); else if (b.dataset.k) { const k = b.dataset.k; S.bi.has(k) ? S.bi.delete(k) : S.bi.add(k); } else return; render(); });
 const onRange = e => { const m = S.metric; if (!S.rng[m]) return; let lo = +$('#rlo').value, hi = +$('#rhi').value;
