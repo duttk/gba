@@ -33,6 +33,17 @@ Settings (release, bbox) live in `pipeline/common.py`.
     python pipeline/score_test.py           # compares candidate formulas -> data/score_candidates.csv
     python pipeline/08_livability.py        # final livability score -> patches web/hex_r*.json
 
+## Ward map
+
+`web/wards.html` shows the 369 final GBA wards (Dec 2025) over the same Sentinel-2
+basemap, shaded by corporation, with zone and corporation borders and ward details on hover.
+
+    python pipeline/09_wards.py             # -> web/wards.json, zones.json, corporations.json
+
+It reads kaun-city/kaun's GeoJSON copy of OpenCity's "GBA Final Wards Map With Population -
+Dec 2025" KML at a pinned commit, because data.opencity.in blocks scripts. Pass another copy
+as the first argument to use it. Corporation and zone borders are made by merging the wards.
+
 `python pipeline/check_areas.py` prints the reference-area check (`data/reference_areas.csv`).
 
 The pipeline writes to `data/raw/` and `data/out/` (both git-ignored). The small derived
