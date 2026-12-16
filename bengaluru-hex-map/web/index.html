@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -77,6 +77,10 @@ a{color:var(--acc)}
  <button id="hide" aria-expanded="true">Hide</button>
  <div class="head">
   <h1>Greater Bengaluru Exploration</h1>
+  <div class="res" id="theme" aria-label="Colour theme" style="margin-bottom:6px">
+   <button data-t="light" aria-pressed="true">Light</button>
+   <button data-t="dark" aria-pressed="false">Dark</button>
+  </div>
   <div class="res" id="base" aria-label="Basemap">
    <button data-b="plain" aria-pressed="false">Plain</button>
    <button data-b="sat" aria-pressed="true">Satellite</button>
@@ -129,6 +133,7 @@ a{color:var(--acc)}
 
  <section class="sec">
   <h2>Other layers</h2>
+  <label class="chk"><input type="checkbox" id="l_labels"> Area names</label>
   <label class="chk"><input type="checkbox" id="metro" checked> Metro lines (Namma Metro, as mapped in OpenStreetMap)</label>
   <div class="mleg" id="mleg">
    <span><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" class="ml0"/></svg>Open</span>
@@ -194,7 +199,7 @@ const CONT = {
   cover: {raw: 'cover_pct', pct: 'p_cover', unit: '% roof cover', title: 'Building coverage, % of land under roofs', ramp: RAMP, d: 0},
   medfp: {raw: 'med_fp', pct: 'p_medfp', unit: 'm² median footprint', title: 'Median building footprint, m²', ramp: RAMP, d: 0}};
 const RHS = {on:false, tiers:new Set([1,2,3,4,5]), minor:null, loading:false, major:null};
-const S = {metro:true, base:'sat', sat:null, show:{hex:true, water:true, roads:true, bounds:true}, op:65, metric:'green', res:'9', top:20, bi:new Set(), rng:{bld:[0,100], road:[0,100], src:[0,100], liv:[0,100], grid:[0,100], blocks:[0,100], gaps:[0,100], green:[50,100], cover:[0,100], medfp:[0,100]}, zoom:10.4, data:{}, thr:{}, breaks:{}};
+const S = {metro:true, base:'sat', sat:null, show:{hex:true, water:true, roads:true, bounds:true, labels:false}, op:65, metric:'green', res:'9', top:20, bi:new Set(), rng:{bld:[0,100], road:[0,100], src:[0,100], liv:[0,100], grid:[0,100], blocks:[0,100], gaps:[0,100], green:[50,100], cover:[0,100], medfp:[0,100]}, zoom:10.4, data:{}, thr:{}, breaks:{}};
 const dark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 
 async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
@@ -308,8 +313,27 @@ function layers() {
       getLineWidth: f => f.properties.status === 'proposed' ? 2.5 : 3.5,
       getLineColor: f => [...(dk || sat ? [240, 244, 246] : [19, 36, 46]), f.properties.status === 'proposed' ? 190 : 255],
       getDashArray: f => ({open: [0, 0], construction: [3, 2], proposed: [1, 1.6]})[f.properties.status],
-      dashJustified: true, extensions: [new deck.PathStyleExtension({dash: true})], updateTriggers: {getLineColor: [dk, sat]}})
+      dashJustified: true, extensions: [new deck.PathStyleExtension({dash: true})], updateTriggers: {getLineColor: [dk, sat]}}),
+    new deck.TextLayer({id: 'labels', data: S.show.labels ? labelSet() : [], visible: S.show.labels, getText: l => l.n, getPosition: l => l.p,
+      getSize: l => l.a >= 8 ? 14 : 13, sizeUnits: 'pixels', fontFamily: 'Overpass, system-ui, sans-serif', fontWeight: 600, characterSet: 'auto',
+      getColor: dk || sat ? [245, 248, 249] : [19, 36, 46], outlineWidth: 4, outlineColor: dk || sat ? [10, 20, 26, 230] : [255, 255, 250, 235],
+      fontSettings: {sdf: true, fontSize: 64, buffer: 8, radius: 16}, getTextAnchor: 'middle', getAlignmentBaseline: 'center',
+      updateTriggers: {getColor: [dk, sat]}})
   ];
+}
+// Area names: biggest areas first, skipping any label that would overlap one already placed at this zoom.
+let LBL = null;
+function labelSet() {
+  const z = Math.round(S.zoom * 4) / 4;
+  if (LBL && LBL.z === z) return LBL.set;
+  const k = 512 * 2 ** z / 360, out = [], box = [];
+  for (const l of [...ctx.labels].sort((a, b) => b.a - a.a)) {
+    const x = l.p[0] * k, y = -Math.log(Math.tan(Math.PI / 4 + l.p[1] * Math.PI / 360)) * k * 180 / Math.PI;
+    const w = l.n.length * 3.9 + 6, h = 11;
+    if (box.some(b => Math.abs(b[0] - x) < w + b[2] && Math.abs(b[1] - y) < h + b[3])) continue;
+    box.push([x, y, w, h]); out.push(l);
+  }
+  LBL = {z, set: out}; return out;
 }
 const rhTier = p => p.t;
 const rhZoom = () => Math.max(.6, Math.min(2.2, 1 + (S.zoom - 12) * .3));
@@ -357,7 +381,7 @@ function render() { const res = curRes(); S.thr = jointThr(res); legend(res); st
     prep(9, r9); ctx = c; ctx.metro = mt;
     deckgl = new deck.Deck({parent: $('#map'), controller: true,
       initialViewState: {longitude: 77.60, latitude: 12.975, zoom: S.zoom, minZoom: 9, maxZoom: 16},
-      onViewStateChange: ({viewState}) => { const before = curRes(), bz = S.zoom; S.zoom = viewState.zoom; if (curRes() !== before || (RHS.on && Math.round(bz * 2) !== Math.round(S.zoom * 2)) || (bz < 11.3) !== (S.zoom < 11.3) || (bz < 11) !== (S.zoom < 11)) render(); return viewState; },
+      onViewStateChange: ({viewState}) => { const before = curRes(), bz = S.zoom; S.zoom = viewState.zoom; if (curRes() !== before || (RHS.on && Math.round(bz * 2) !== Math.round(S.zoom * 2)) || (bz < 11.3) !== (S.zoom < 11.3) || (bz < 11) !== (S.zoom < 11) || (S.show.labels && Math.round(bz * 4) !== Math.round(S.zoom * 4))) render(); return viewState; },
       getTooltip: null,
       onHover: ({object, x, y}) => { if (S.pinned) return; const t = $('#tip');
         if (!object || Array.isArray(object)) { t.style.display = 'none'; return; }  // no hover box for cells
@@ -399,7 +423,7 @@ $('#base').addEventListener('click', e => { const b = e.target.closest('button')
   document.body.classList.toggle('sat', S.base === 'sat');
   if (S.base === 'sat') { if (S.op > 70) { S.op = 65; $('#op').value = 65; } if (!S.sat) { loadSat(); return; } }
   render(); });
-for (const k of ['water', 'bounds']) $('#l_' + k).addEventListener('change', e => { S.show[k] = e.target.checked; render(); });
+for (const k of ['water', 'bounds', 'labels']) $('#l_' + k).addEventListener('change', e => { S.show[k] = e.target.checked; render(); });
 S.roadMode = 'simple';
 function roadsSync() { const on = $('#l_rd').checked; $('#rdbody').hidden = !on;
   S.show.roads = on && S.roadMode === 'simple'; RHS.on = on && S.roadMode === 'type';
@@ -413,6 +437,8 @@ $('#rhrows').addEventListener('change', e => { const t = +e.target.dataset.t; if
 rhRows();
 $('#op').addEventListener('input', e => { S.op = +e.target.value; render(); });
 $('#metro').addEventListener('change', e => { S.metro = e.target.checked; $('#mleg').style.opacity = S.metro ? 1 : .4; render(); });
+$('#theme').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  for (const x of $('#theme').children) x.setAttribute('aria-pressed', x === b); document.documentElement.dataset.theme = b.dataset.t; });
 $('#hide').addEventListener('click', e => { const p = $('#panel'), min = p.classList.toggle('min'); e.target.textContent = min ? 'Show' : 'Hide'; e.target.setAttribute('aria-expanded', !min); });
 const mo = new MutationObserver(() => deckgl && render()); mo.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => deckgl && render());
