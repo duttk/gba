@@ -44,6 +44,29 @@ It reads kaun-city/kaun's GeoJSON copy of OpenCity's "GBA Final Wards Map With P
 Dec 2025" KML at a pinned commit, because data.opencity.in blocks scripts. Pass another copy
 as the first argument to use it. Corporation and zone borders are made by merging the wards.
 
+## Road hierarchy
+
+The main map has a "Road hierarchy" layer that colours every road by type, following the
+urban road classes of IRC 86-2018 and the Indian OSM tagging convention:
+
+| Tier | Type | OSM `highway` |
+|---|---|---|
+| 1 | Expressway / elevated | motorway |
+| 2 | Highway and ring road (NH radials, ORR) | trunk |
+| 3 | Arterial (state highways, major city roads) | primary |
+| 4 | Sub-arterial | secondary |
+| 5 | Collector | tertiary, unclassified |
+| 6 | Local street | residential, living_street |
+| 7 | Service road | service |
+| 8 | Type unknown | road |
+
+Local streets named "... Main Road" or "... Feet Road" are flagged, and a switch on the map
+shows them as collectors. Km per tier are in `data/road_tiers_km.csv`.
+
+    python pipeline/10_road_hierarchy.py    # -> web/roads_major.json (tiers 1-5), web/roads_minor.json (6-8)
+
+The minor file (about 9 MB, 1.8 MB gzipped) loads only when tiers 6 to 8 are switched on.
+
 `python pipeline/check_areas.py` prints the reference-area check (`data/reference_areas.csv`).
 
 The pipeline writes to `data/raw/` and `data/out/` (both git-ignored). The small derived
