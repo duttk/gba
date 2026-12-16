@@ -125,7 +125,6 @@ a{color:var(--acc)}
  <label class="chk"><input type="checkbox" id="l_rh"> Road hierarchy, coloured by road type</label>
  <div class="rh" id="rhbox" hidden>
   <div id="rhrows"></div>
-  <label class="chk"><input type="checkbox" id="rh_promote"> <span>Count local streets named "Main Road" or "Feet Road" as collectors (<span id="rh_mkm"></span> km)</span></label>
   <p class="note" id="rhmsg">Local, service and unknown roads download about 1.8 MB more when first switched on. Click a road for its details.</p>
  </div>
  <label class="chk"><input type="checkbox" id="l_bounds" checked> GBA and corporation boundaries</label>
@@ -154,7 +153,7 @@ a{color:var(--acc)}
    <li><b>Building size</b> is the median footprint area of the buildings in the cell (cells with fewer than 5 buildings are not ranked).</li>
    <li><b>Livability score</b> is the average of five city-wide ranks, each measured over the cell and its six neighbours (about 73 ha): green share, low building density, large street blocks, and large gaps between buildings, each at full weight, plus local street-grid order at half weight. The average is shown as a city percentile (0 to 100). Tested on 15 areas you named, every good area scores above every worse one. Cells under 5 buildings per ha (campuses, parks, farmland) count as non-residential and get no score. It is a rough screen, not a measure of services, traffic or air.</li>
    <li><b>Street grid</b> is the orientation order of local streets, worked out within each 10 ha cell and then averaged over its neighbours. 1 means the streets run in two perpendicular directions, 0 means they point every way. Because it is measured locally, grids that face different ways in different blocks (as in Koramangala) still count as orderly. <b>Block size</b> is the median area enclosed by drivable roads. <b>Gaps between buildings</b> is the median distance from each footprint to its nearest neighbour.</li>
-   <li><b>Road hierarchy</b> sorts every road into the urban classes of the Indian Roads Congress (IRC 86-2018), using the OpenStreetMap road type and the Indian OSM tagging convention: expressway or elevated road (motorway), highway and ring road (trunk: national highway radials, ORR), arterial (primary: state highways and major city roads), sub-arterial (secondary), collector (tertiary and unclassified) and local street (residential and living street), plus service roads and roads mapped without a type. Km are measured inside GBA, and dual carriageways count twice. Tiers 1 to 4 add up to about 1,600 km, close to GBA's own figure of 1,345 to 1,682 km of arterial and sub-arterial roads. OSM tags many layout "Main Roads" as plain residential streets, which the switch can correct.</li>
+   <li><b>Road hierarchy</b> sorts every road into the urban classes of the Indian Roads Congress (IRC 86-2018), using the OpenStreetMap road type and the Indian OSM tagging convention: expressway or elevated road (motorway), highway and ring road (trunk: national highway radials, ORR), arterial (primary: state highways and major city roads), sub-arterial (secondary), collector (tertiary and unclassified) and local street (residential and living street), plus service roads and roads mapped without a type. Km are measured inside GBA, and dual carriageways count twice. Tiers 1 to 4 add up to about 1,600 km, close to GBA's own figure of 1,345 to 1,682 km of arterial and sub-arterial roads. OSM tags many layout "Main Roads" as plain residential streets, so they show as local streets here.</li>
    <li>Cells with less than 2 ha of land (14 ha at the larger size) are drawn grey and left out of the rankings.</li>
    <li><b>Boundary</b>: the union of the five GBA city corporations as mapped in OpenStreetMap (relations 19369533 to 19369537).</li>
   </ul>
@@ -197,7 +196,7 @@ const CONT = {
   green: {raw: 'green_pct', pct: 'p_green', unit: '% green', title: 'Green share, % of land with NDVI ≥ 0.4', ramp: GREEN, d: 0},
   cover: {raw: 'cover_pct', pct: 'p_cover', unit: '% roof cover', title: 'Building coverage, % of land under roofs', ramp: RAMP, d: 0},
   medfp: {raw: 'med_fp', pct: 'p_medfp', unit: 'm² median footprint', title: 'Median building footprint, m²', ramp: RAMP, d: 0}};
-const RHS = {on:false, tiers:new Set([1,2,3,4,5]), promote:false, minor:null, loading:false, major:null};
+const RHS = {on:false, tiers:new Set([1,2,3,4,5]), minor:null, loading:false, major:null};
 const S = {metro:true, base:'plain', sat:null, show:{hex:true, water:true, roads:true, bounds:true}, op:90, metric:'joint', res:'auto', top:20, bi:new Set(), rng:{bld:[0,100], road:[0,100], src:[0,100], liv:[0,100], grid:[0,100], blocks:[0,100], gaps:[0,100], green:[0,100], cover:[0,100], medfp:[0,100]}, zoom:10.4, data:{}, thr:{}, breaks:{}};
 const dark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 
@@ -317,11 +316,11 @@ function layers() {
       dashJustified: true, extensions: [new deck.PathStyleExtension({dash: true})], updateTriggers: {getLineColor: [dk, sat]}})
   ];
 }
-const rhTier = p => p.m && RHS.promote ? 5 : p.t;
+const rhTier = p => p.t;
 const rhZoom = () => Math.max(.6, Math.min(2.2, 1 + (S.zoom - 12) * .3));
 function rhLayers(ink, dk, sat) {
   if (!RHS.on || !RHS.major) return [];
-  const light = !dk && !sat, z = rhZoom(), key = [...RHS.tiers].join() + RHS.promote;
+  const light = !dk && !sat, z = rhZoom(), key = [...RHS.tiers].join();
   const w = f => RH[rhTier(f.properties)].w * z * (f.properties.l ? .6 : 1);
   const col = f => { const t = RH[rhTier(f.properties)]; return [...(light ? t.rgbl : t.rgb), 255]; };
   const common = {lineWidthUnits: 'pixels', lineWidthMinPixels: .5, filled: false, getFilterValue: f => RHS.tiers.has(rhTier(f.properties)) ? 1 : 0, filterRange: [1, 1],
@@ -337,7 +336,6 @@ function rhLayers(ink, dk, sat) {
 function rhRows() {
   const km = RHS.major ? RHS.major.km : {};
   $('#rhrows').innerHTML = RH.slice(1).map((t, i) => `<label class="chk"><input type="checkbox" data-t="${i + 1}" ${RHS.tiers.has(i + 1) ? 'checked' : ''}><span class="sw" style="height:${Math.max(2, Math.round(t.w))}px;background:${t.c}"></span>${i + 1}. ${esc(t.n)}<span class="km">${km[i + 1] ? fmt(km[i + 1], 0) + ' km' : ''}</span></label>`).join('');
-  if (RHS.major) $('#rh_mkm').textContent = fmt(RHS.major.main_km, 0);
 }
 async function rhLoad() {
   const m = $('#rhmsg');
@@ -353,7 +351,7 @@ async function rhLoad() {
 function roadTip(p) {
   const t = rhTier(p), fl = p.b === 1 ? 'Flyover or bridge' : p.b === 2 ? 'Tunnel or underpass' : '';
   const rows = [['Type', `${t}. ${RH[t].n}`], ['OSM class', RHCLS[p.class] || p.class], ...(p.r ? [['Route', p.r]] : []),
-    ...(p.m ? [['Named', 'Main Road / Feet Road']] : []), ...(fl ? [['Structure', fl]] : []), ...(p.l ? [['Ramp', 'Slip road or link']] : [])];
+...(fl ? [['Structure', fl]] : []), ...(p.l ? [['Ramp', 'Slip road or link']] : [])];
   return `<div class="h">${esc(p.n || 'Unnamed road')}</div><table>${rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`;
 }
 function render() { const res = curRes(); S.thr = jointThr(res); legend(res); stat(res); deckgl.setProps({layers: layers()}); }
@@ -417,7 +415,6 @@ $('#l_rh').addEventListener('change', e => { RHS.on = e.target.checked; $('#rhbo
   if (RHS.on && S.show.roads) { S.show.roads = false; $('#l_roads').checked = false; }
   if (RHS.on) rhLoad(); else render(); });
 $('#rhrows').addEventListener('change', e => { const t = +e.target.dataset.t; if (!t) return; e.target.checked ? RHS.tiers.add(t) : RHS.tiers.delete(t); rhLoad(); });
-$('#rh_promote').addEventListener('change', e => { RHS.promote = e.target.checked; render(); });
 rhRows();
 $('#op').addEventListener('input', e => { S.op = +e.target.value; render(); });
 $('#metro').addEventListener('change', e => { S.metro = e.target.checked; $('#mleg').style.opacity = S.metro ? 1 : .4; render(); });

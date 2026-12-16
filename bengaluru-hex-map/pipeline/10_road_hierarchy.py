@@ -10,8 +10,8 @@ Tiers follow IRC 86-2018 urban road classes and the OSM India tagging convention
   6 local street            residential, living_street
   7 service road            service          (driveways, campus roads, parking aisles)
   8 class unknown           highway=road     (mostly unnamed, traced from imagery)
-Local streets named "... Main Road" or "... Feet Road" get m=1 so the map can show
-them as collectors with a switch.
+Local streets named "... Main Road" or "... Feet Road" get m=1 (OSM often tags these
+layout collectors as residential); they stay in tier 6.
 
 Writes web/roads_major.json (tiers 1-5 and the m=1 local streets) and
 web/roads_minor.json (other local streets, service, unknown), plus per-tier km in

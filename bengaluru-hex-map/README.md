@@ -60,8 +60,8 @@ urban road classes of IRC 86-2018 and the Indian OSM tagging convention:
 | 7 | Service road | service |
 | 8 | Type unknown | road |
 
-Local streets named "... Main Road" or "... Feet Road" are flagged, and a switch on the map
-shows them as collectors. Km per tier are in `data/road_tiers_km.csv`.
+Local streets named "... Main Road" or "... Feet Road" are flagged (`m` in the data) but
+stay in tier 6. Km per tier are in `data/road_tiers_km.csv`.
 
     python pipeline/10_road_hierarchy.py    # -> web/roads_major.json (tiers 1-5), web/roads_minor.json (6-8)
 
