@@ -6,15 +6,36 @@
 // (task_fetch_route_details_v2), plus 3796 (210-N), which we checked on 2026-12-17.
 
 const API = "https://bmtcmobileapi.karnataka.gov.in/WebAPI/SearchByRouteDetails_v4";
+// Route numbers checked from the user's Mac on 2026-12-17.
 const ROUTE_IDS = [
-  1066, 1100, 995, 1558, 1659, 1387, 1508, 1086, 1133, 1732,
-  1507, 1324, 1705, 1109, 1419, 8543, 1173, 2802, 1164, 2254, 3796,
+  1066, // 500-D   Hebbal -> Silk Board (ORR north/east)
+  1705, // V-500D  Silk Board -> Hebbal (ORR east/north)
+  8543, // 507     KR Puram -> Peenya (ORR north)
+  1558, // 401-K   Kengeri -> Yelahanka (ORR west)
+  1086, // 401-M   Kengeri -> Yeshwanthpur (ORR west)
+  1419, // 401-R   BEML Layout -> Yelahanka (ORR west)
+  1659, // 410-FA  Banashankari -> Yeshwanthpur (west)
+  2802, // K-2     Mysore Road -> Hebbal (west ring)
+  1100, // 378     Electronic City -> Kengeri (south)
+  1508, // 600-F   Banashankari -> Attibele (ORR south + Hosur Rd)
+  995,  // KBS-3A  Majestic -> Attibele (Hosur Rd)
+  1732, // 328-H   Hosakote -> Attibele (east periphery)
+  1133, // 226-N   Majestic -> Bidadi (Mysore Rd)
+  1109, // 242-B   Majestic -> Tavarekere (Magadi Rd)
+  1164, // 258-C   Majestic -> Nelamangala (Tumkur Rd)
+  1387, // 248     KR Market -> Jalahalli Cross (Tumkur Rd)
+  1324, // 290-E   Shivajinagar -> Yelahanka (Bellary Rd)
+  1173, // 285-M   Majestic -> Doddaballapura (Bellary Rd, beyond GBA)
+  2254, // 300-E   Shivajinagar -> KR Puram (Old Madras Rd)
+  1507, // 502-H   Kengeri -> Dwarakanagar (south-west)
+  3796, // 210-N   Majestic -> Uttarahalli (Kanakapura Rd side)
 ];
 const HEADERS = {
   "Content-Type": "application/json",
   "deviceType": "WEB",
   "lan": "en",
-  "User-Agent": "bengaluru-bus-speed-research/0.1 (personal, non-commercial)",
+  // The API returns nothing without a browser-like User-Agent (checked 2026-12-17).
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
 };
 
 // "04-10-2025 18:38:27" (IST) -> "2025-10-04T18:38:27+05:30"
