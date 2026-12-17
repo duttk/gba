@@ -1,0 +1,14 @@
+name = "bmtc-bus-scraper"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false   # no public URL; it only runs on the timer
+
+[triggers]
+crons = ["* * * * *"]   # every minute
+
+[[r2_buckets]]
+binding = "PINGS"
+bucket_name = "bmtc-pings"
+
+[observability]
+enabled = true
